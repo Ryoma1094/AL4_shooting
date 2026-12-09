@@ -183,13 +183,21 @@ xcopy "$(ProjectDir)..\External\KamataEngine\shaders" "$(ProjectDir)Resources\En
     <ClCompile Include="DeathParticles.cpp" />
     <ClCompile Include="Enemy.cpp" />
     <ClCompile Include="Fade.cpp" />
+    <ClCompile Include="FieldGround.cpp" />
     <ClCompile Include="GameScene.cpp" />
     <ClCompile Include="HitEffect.cpp" />
+    <ClCompile Include="Hud.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="MyMatrix4x4.cpp" />
+    <ClCompile Include="NumberDisplay.cpp" />
+    <ClCompile Include="OrbitWeapon.cpp" />
     <ClCompile Include="Player.cpp" />
+    <ClCompile Include="ProjectileWeapon.cpp" />
     <ClCompile Include="skydome.cpp" />
+    <ClCompile Include="SoundManager.cpp" />
     <ClCompile Include="TitleScene.cpp" />
+    <ClCompile Include="WaveManager.cpp" />
+    <ClCompile Include="Weapon.cpp" />
     <ClCompile Include="WorldTransform.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -198,12 +206,20 @@ xcopy "$(ProjectDir)..\External\KamataEngine\shaders" "$(ProjectDir)Resources\En
     <ClInclude Include="DeathParticles.h" />
     <ClInclude Include="Enemy.h" />
     <ClInclude Include="Fade.h" />
+    <ClInclude Include="FieldGround.h" />
     <ClInclude Include="GameScene.h" />
     <ClInclude Include="HitEffect.h" />
+    <ClInclude Include="Hud.h" />
     <ClInclude Include="MyMatrix4x4.h" />
+    <ClInclude Include="NumberDisplay.h" />
+    <ClInclude Include="OrbitWeapon.h" />
     <ClInclude Include="Player.h" />
+    <ClInclude Include="ProjectileWeapon.h" />
     <ClInclude Include="skydome.h" />
+    <ClInclude Include="SoundManager.h" />
     <ClInclude Include="TitleScene.h" />
+    <ClInclude Include="WaveManager.h" />
+    <ClInclude Include="Weapon.h" />
     <ClInclude Include="WorldTransform.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

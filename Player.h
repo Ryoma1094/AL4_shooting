@@ -1,7 +1,14 @@
 #pragma once
 #include "KamataEngine.h"
+#include "Weapon.h"
+#include <algorithm>
+#include <list>
+#include <memory>
+#include <vector>
 
 class Enemy;
+class BossEnemy;
+class GameScene;
 
 class Player {
 public:
@@ -41,6 +48,22 @@ public:
 
 	// 外部からノックバックを発生させる
 	void RequestKnockback() { isKnockbackRequested_ = true; }
+	// 攻撃してきた相手の位置から、離れる向きへ弾き飛ばす
+	void RequestKnockbackFrom(const KamataEngine::Vector3& sourcePosition);
+
+	// ---- 武器 ----
+	void AddWeapon(std::unique_ptr<Weapon> weapon) { weapons_.push_back(std::move(weapon)); }
+	const std::vector<std::unique_ptr<Weapon>>& GetWeapons() const { return weapons_; }
+	void UpdateWeapons(std::list<Enemy*>& enemies, BossEnemy* boss, GameScene* scene);
+	void DrawWeapons();
+
+	// ---- HP ----
+	// ダメージを受けたら true(無敵時間中や死亡後は false)
+	bool TakeDamage(int damage);
+	float GetInvincibleTimer() const { return invincibleTimer_; }
+	void Heal(int amount) { hp_ = (std::min)(hp_ + amount, kMaxHP); }
+	int GetHP() const { return hp_; }
+	int GetMaxHP() const { return kMaxHP; }
 
 	// ゲッター
 	const KamataEngine::WorldTransform& GetWorldTransform() const { return worldTransform_; }
@@ -77,7 +100,18 @@ private:
 	Behavior behaviorRequest_ = Behavior::kUnknown;
 
 	bool isKnockbackRequested_ = false;
+	bool useKnockbackDirection_ = false;            // 弾き飛ばす向きを外から指定されたか
+	KamataEngine::Vector3 knockbackDirection_ = {}; // 弾き飛ばす向き(X・Z、長さ1)
 	bool isDead_ = false;
+
+	// 武器
+	std::vector<std::unique_ptr<Weapon>> weapons_;
+
+	// HPと無敵時間
+	static inline const int kMaxHP = 5;
+	int hp_ = kMaxHP;
+	float invincibleTimer_ = 0.0f;
+	static inline const float kInvincibleTime = 1.0f;
 
 	AttackPhase attackPhase_ = AttackPhase::kCharge;
 	uint32_t attackParameter_ = 0;
@@ -113,10 +147,11 @@ private:
 	float turnTimer_ = 0.0f;
 	static inline const float kTimeTurn = 0.3f;
 
-	static inline const float kMoveSpeed = 0.4f;
+	static inline const float kMoveSpeed = 0.15f;
 	static inline const float kStickDeadZone = 0.15f;
 
-	static inline const float kWidth = 0.8f;
-	static inline const float kHeight = 0.8f;
-	static inline const float kDepth = 0.8f;
+	// 当たり判定サイズ
+	static inline const float kWidth = 0.6f;
+	static inline const float kHeight = 1.2f;
+	static inline const float kDepth = 0.6f;
 };

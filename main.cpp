@@ -25,7 +25,7 @@ void ChangeScene();
 // Windowsアプリでのエントリーポイント(main関数)
 int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	// エンジンの初期化
-	Initialize(L"まるっと！ピンクころりん");
+	Initialize(L"LE2C_09_カワムラ_リョウマ_オレ・バナナ");
 
 	DirectXCommon* dxCommon = DirectXCommon::GetInstance();
 

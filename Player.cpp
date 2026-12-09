@@ -17,9 +17,7 @@ using namespace KamataEngine;
 // イージング関数
 // =========================================================
 
-float EaseInOut(float x) {
-	return x * x * (3.0f - 2.0f * x);
-}
+float EaseInOut(float x) { return x * x * (3.0f - 2.0f * x); }
 
 float EaseIn(float start, float end, float t) {
 	t = std::clamp(t, 0.0f, 1.0f);
@@ -63,7 +61,11 @@ void Player::Initialize(Model* model, Model* modelAttack, Camera* camera, const 
 	behavior_ = Behavior::kRoot;
 	behaviorRequest_ = Behavior::kUnknown;
 	isKnockbackRequested_ = false;
+	useKnockbackDirection_ = false;
 	isDead_ = false;
+
+	hp_ = kMaxHP;
+	invincibleTimer_ = 0.0f;
 
 	UpdateMatrix();
 }
@@ -95,10 +97,14 @@ void Player::BehaviorKnockbackInitialize() {
 // =========================================================
 
 void Player::Update() {
+	// 無敵時間を進める
+	invincibleTimer_ = std::max(invincibleTimer_ - 1.0f / 60.0f, 0.0f);
+
 	// 外部から受け取ったノックバック要求を処理
 	if (isKnockbackRequested_) {
 		behaviorRequest_ = Behavior::kKnockback;
 		isKnockbackRequested_ = false;
+		useKnockbackDirection_ = false;
 	}
 
 	// ビヘイビアの切り替え
@@ -137,14 +143,73 @@ void Player::Update() {
 }
 
 // =========================================================
+// 武器
+// =========================================================
+
+void Player::UpdateWeapons(std::list<Enemy*>& enemies, BossEnemy* boss, GameScene* scene) {
+	WeaponContext ctx;
+	ctx.playerPos = GetWorldPosition();
+	ctx.facing = facingDirection_;
+	ctx.enemies = &enemies;
+	ctx.boss = boss;
+	ctx.scene = scene;
+
+	for (auto& weapon : weapons_) {
+		weapon->Update(ctx);
+	}
+}
+
+void Player::DrawWeapons() {
+	for (auto& weapon : weapons_) {
+		weapon->Draw();
+	}
+}
+
+// =========================================================
+// ダメージ
+// =========================================================
+
+bool Player::TakeDamage(int damage) {
+	if (invincibleTimer_ > 0.0f || isDead_) {
+		return false;
+	}
+
+	hp_ -= damage;
+	invincibleTimer_ = kInvincibleTime;
+
+	if (hp_ <= 0) {
+		hp_ = 0;
+		isDead_ = true;
+	}
+	return true;
+}
+
+void Player::RequestKnockbackFrom(const Vector3& sourcePosition) {
+	if (isDead_) {
+		return;
+	}
+	const Vector3 pos = GetWorldPosition();
+	float dx = pos.x - sourcePosition.x;
+	float dz = pos.z - sourcePosition.z;
+	const float len = std::sqrt(dx * dx + dz * dz);
+	if (len > 0.001f) {
+		dx /= len;
+		dz /= len;
+	} else {
+		dx = -facingDirection_.x;
+		dz = -facingDirection_.z;
+	}
+	knockbackDirection_ = {dx, 0.0f, dz};
+	useKnockbackDirection_ = true;
+	isKnockbackRequested_ = true;
+}
+
+// =========================================================
 // 通常行動
 // =========================================================
 
 void Player::BehaviorRootUpdate() {
-	if (Input::GetInstance()->PushKey(DIK_SPACE)) {
-		behaviorRequest_ = Behavior::kAttack;
-	}
-
+	// 攻撃は武器が自動で行うため、ここでは入力による攻撃開始はしない
 	Move();
 
 	// マップチップ判定や重力は使わず、X・Z平面を自由に移動する
@@ -156,7 +221,7 @@ void Player::BehaviorRootUpdate() {
 }
 
 // =========================================================
-// 攻撃行動
+// 攻撃行動(旧・突進攻撃。現在は開始されないが残してある)
 // =========================================================
 
 void Player::BehaviorAttackUpdate() {
@@ -213,10 +278,7 @@ void Player::BehaviorAttackUpdate() {
 
 	UpdateMatrix();
 
-	worldTransformAttack_.matWorld_ = MakeAffineMatrix(
-		worldTransformAttack_.scale_,
-		worldTransformAttack_.rotation_,
-		worldTransformAttack_.translation_);
+	worldTransformAttack_.matWorld_ = MakeAffineMatrix(worldTransformAttack_.scale_, worldTransformAttack_.rotation_, worldTransformAttack_.translation_);
 	worldTransformAttack_.TransferMatrix();
 }
 
@@ -231,9 +293,14 @@ void Player::BehaviorKnockbackUpdate() {
 	switch (knockbackPhase_) {
 	case KnockbackPhase::kBlow:
 	default: {
-		// 向いている方向と反対へ弾き飛ばす
-		velocity_.x = -facingDirection_.x * kKnockbackVelocity;
-		velocity_.z = -facingDirection_.z * kKnockbackVelocity;
+		// 外から向きを指定されていれば、その向きへ。なければ向いている方向と反対へ弾き飛ばす
+		if (useKnockbackDirection_) {
+			velocity_.x = knockbackDirection_.x * kKnockbackVelocity;
+			velocity_.z = knockbackDirection_.z * kKnockbackVelocity;
+		} else {
+			velocity_.x = -facingDirection_.x * kKnockbackVelocity;
+			velocity_.z = -facingDirection_.z * kKnockbackVelocity;
+		}
 
 		if (knockbackParameter_ >= kBlowTime) {
 			knockbackPhase_ = KnockbackPhase::kStance;
@@ -246,6 +313,7 @@ void Player::BehaviorKnockbackUpdate() {
 		// その場で体勢を立て直す
 		if (knockbackParameter_ >= kStanceTime) {
 			behaviorRequest_ = Behavior::kRoot;
+			useKnockbackDirection_ = false;
 		}
 		break;
 	}
@@ -317,9 +385,7 @@ void Player::Move() {
 		}
 
 		float desiredRotationY = std::atan2(facingDirection_.x, facingDirection_.z);
-		float rotationDifference = std::remainder(
-			desiredRotationY - worldTransform_.rotation_.y,
-			2.0f * std::numbers::pi_v<float>);
+		float rotationDifference = std::remainder(desiredRotationY - worldTransform_.rotation_.y, 2.0f * std::numbers::pi_v<float>);
 
 		// 向きが変わったら目標角度を更新する。
 		// 回転中はタイマーをリセットせず、アナログ入力にも追従させる。
@@ -348,17 +414,12 @@ void Player::UpdateRotation() {
 	float t = 1.0f - turnTimer_ / kTimeTurn;
 	t = EaseInOut(t);
 
-	float rotationDifference = std::remainder(
-		targetRotationY_ - turnFirstRotationY_,
-		2.0f * std::numbers::pi_v<float>);
+	float rotationDifference = std::remainder(targetRotationY_ - turnFirstRotationY_, 2.0f * std::numbers::pi_v<float>);
 	worldTransform_.rotation_.y = turnFirstRotationY_ + rotationDifference * t;
 }
 
 void Player::UpdateMatrix() {
-	worldTransform_.matWorld_ = MakeAffineMatrix(
-		worldTransform_.scale_,
-		worldTransform_.rotation_,
-		worldTransform_.translation_);
+	worldTransform_.matWorld_ = MakeAffineMatrix(worldTransform_.scale_, worldTransform_.rotation_, worldTransform_.translation_);
 	worldTransform_.TransferMatrix();
 }
 
@@ -396,7 +457,12 @@ Player::AABB Player::GetAABB() {
 void Player::Draw() {
 	Model::PreDraw();
 
-	model_->Draw(worldTransform_, *camera_);
+	// ダメージを受けたあとの無敵時間中は、点滅して「いま攻撃を受けた」とわかるようにする
+	// (死亡後は点滅させない)
+	const bool blinkHidden = !isDead_ && invincibleTimer_ > 0.0f && (static_cast<int>(invincibleTimer_ * 60.0f) / 3) % 2 == 0;
+	if (!blinkHidden) {
+		model_->Draw(worldTransform_, *camera_);
+	}
 
 	if (behavior_ == Behavior::kAttack) {
 		modelAttack_->Draw(worldTransformAttack_, *camera_);
@@ -406,13 +472,7 @@ void Player::Draw() {
 }
 
 // =========================================================
-// 敵との衝突
+// 敵との衝突(ダメージ処理は Enemy::OnCollision 側で行う)
 // =========================================================
 
-void Player::OnCollision(const Enemy* enemy) {
-	(void)enemy;
-
-	if (IsAttack()) {
-		return;
-	}
-}
+void Player::OnCollision(const Enemy* enemy) { (void)enemy; }
